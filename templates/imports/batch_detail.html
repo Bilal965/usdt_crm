@@ -1,0 +1,155 @@
+{% extends 'base.html' %}
+{% load humanize %}
+{% block title %}Import Summary — Batch #{{ batch.pk }}{% endblock %}
+{% block page_title %}Import Batch #{{ batch.pk }} Summary{% endblock %}
+{% block content %}
+<div class="card mb-4">
+  <div class="card-header bg-white d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <div>
+      <strong>{{ batch.original_filename }}</strong>
+      <span class="badge bg-info text-dark ms-2">{{ batch.get_file_type_display }}</span>
+    </div>
+    <span class="badge bg-primary">{{ batch.get_status_display }}</span>
+  </div>
+  <div class="card-body">
+    <div class="row g-3 mb-3">
+      <div class="col-6 col-md-2"><div class="border rounded p-2"><small class="text-muted">Total Rows</small><div class="fs-5 fw-bold">{{ batch.total_rows }}</div></div></div>
+      <div class="col-6 col-md-2"><div class="border rounded p-2"><small class="text-muted">Imported</small><div class="fs-5 fw-bold text-success">{{ batch.imported_count }}</div></div></div>
+      <div class="col-6 col-md-2"><div class="border rounded p-2"><small class="text-muted">Duplicates Skipped</small><div class="fs-5 fw-bold text-secondary">{{ batch.duplicate_count }}</div></div></div>
+      <div class="col-6 col-md-2"><div class="border rounded p-2"><small class="text-muted">Flagged</small><div class="fs-5 fw-bold text-warning">{{ batch.flagged_count }}</div></div></div>
+      <div class="col-6 col-md-2"><div class="border rounded p-2"><small class="text-muted">Rejected</small><div class="fs-5 fw-bold text-danger">{{ batch.rejected_count }}</div></div></div>
+    </div>
+
+    {% if batch.matching_summary_json %}
+    <div class="alert alert-info d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <div>
+        Matching Engine Result:
+        <strong>{{ batch.matching_summary_json.auto_confirmed|default:0 }}</strong> auto-confirmed,
+        <strong>{{ batch.matching_summary_json.sent_to_review|default:0 }}</strong> sent to manual verification.
+      </div>
+      <a href="{% url 'reconciliation:queue' %}" class="btn btn-sm btn-primary">Open Matching &amp; Review →</a>
+    </div>
+    {% endif %}
+
+    {% if batch_clients %}
+    <div class="mb-3">
+      <span class="small fw-semibold text-muted me-2">Clients in this import:</span>
+      {% for c in batch_clients %}
+      <a href="{% url 'clients:detail' c.pk %}" class="btn btn-sm btn-outline-primary me-1 mb-1">{{ c.name }} (Profile &amp; Statement)</a>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    <div class="small text-muted">
+      Original File SHA-256: <span class="mono">{{ batch.file_sha256 }}</span>
+    </div>
+  </div>
+</div>
+
+<!-- Matched Entries for This Batch -->
+<div class="card mb-4">
+  <div class="card-header bg-white d-flex justify-content-between align-items-center">
+    <span class="fw-bold">Matched Entries Linked to This Import ({{ matches|length }})</span>
+    <a href="{% url 'reports:index' %}?report_type=matched" class="btn btn-sm btn-outline-secondary">Full Matched Report</a>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-sm table-hover align-middle mb-0">
+      <thead>
+        <tr>
+          <th>Sale</th>
+          <th>Payment</th>
+          <th>Client</th>
+          <th>Fintech</th>
+          <th class="text-end">Sale Total</th>
+          <th class="text-end">Payment Amt</th>
+          <th class="text-end">Matched Amt</th>
+          <th>Status</th>
+          <th>Criteria</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for m in matches %}
+        <tr>
+          <td><a href="{% url 'sales:detail' m.sale.pk %}">Sale #{{ m.sale.pk }}</a> <small class="text-muted">({{ m.sale.transaction_date|default:"—" }})</small></td>
+          <td><a href="{% url 'payments:detail' m.payment.pk %}">Pay #{{ m.payment.pk }}</a> <small class="text-muted">({{ m.payment.payment_datetime|date:"Y-m-d"|default:"—" }})</small></td>
+          <td>{{ m.sale.display_client|default:m.payment.display_client|default:"—" }}</td>
+          <td><span class="badge fintech-badge-{{ m.payment.fintech_company }}">{{ m.payment.get_fintech_company_display }}</span></td>
+          <td class="text-end">{{ m.sale.total_amount|default:"—"|intcomma }}</td>
+          <td class="text-end">{{ m.payment.payment_amount|default:"—"|intcomma }}</td>
+          <td class="text-end fw-bold text-success">{{ m.matched_amount|intcomma }}</td>
+          <td>
+            {% if m.is_confirmed %}
+            <span class="badge bg-success">{{ m.get_match_status_display }}</span>
+            {% else %}
+            <span class="badge bg-warning text-dark">Pending Verification</span>
+            {% endif %}
+          </td>
+          <td class="small">{{ m.criteria_matched|join:", " }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="9" class="text-center text-muted py-3">No matched entries for this batch yet. Upload the matching Sales/Payments file to run reconciliation.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Imported Rows Status -->
+<div class="card mb-4">
+  <div class="card-header bg-white fw-bold">Imported Records in This Batch (First 100)</div>
+  <div class="table-responsive">
+    <table class="table table-sm table-hover align-middle mb-0">
+      <thead>
+        <tr>
+          <th>Excel Row</th>
+          <th>Client</th>
+          <th>Date</th>
+          <th>Reference</th>
+          <th class="text-end">{% if batch.file_type == 'USDT_SALES' %}CRYPPY Qty / Total{% else %}Payment Amt{% endif %}</th>
+          <th>Matching Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for rec in imported_records %}
+        <tr>
+          <td class="mono">{{ rec.source_row_number }}</td>
+          <td>{{ rec.display_client|default:"—" }}</td>
+          {% if batch.file_type == 'USDT_SALES' %}
+          <td class="mono">{{ rec.transaction_date|default:"—" }}</td>
+          <td class="mono">{{ rec.reference_number|default:"—" }}</td>
+          <td class="text-end"><a href="{% url 'sales:detail' rec.pk %}">{{ rec.usdt_quantity|default:"—" }} CRYPPY / {{ rec.total_amount|default:"—"|intcomma }}</a></td>
+          {% else %}
+          <td class="mono">{{ rec.payment_datetime|date:"Y-m-d H:i"|default:"—" }}</td>
+          <td class="mono">{{ rec.reference_number|default:"—" }}</td>
+          <td class="text-end"><a href="{% url 'payments:detail' rec.pk %}">{{ rec.payment_amount|default:"—"|intcomma }}</a></td>
+          {% endif %}
+          <td><span class="badge bg-info text-dark">{{ rec.get_matching_status_display }}</span></td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="6" class="text-center text-muted py-3">No new records imported in this batch.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% if batch.error_report_json %}
+<div class="card border-danger">
+  <div class="card-header bg-danger-subtle fw-bold">Rejected Records Error Report</div>
+  <div class="table-responsive">
+    <table class="table table-sm mb-0">
+      <thead><tr><th>Excel Row #</th><th>Rejection Reason</th><th>Original Data</th></tr></thead>
+      <tbody>
+        {% for err in batch.error_report_json %}
+        <tr>
+          <td class="mono">{{ err.row }}</td>
+          <td class="text-danger fw-semibold">{{ err.reason }}</td>
+          <td class="mono small">{{ err.raw_data }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,132 @@
+{% extends 'base.html' %}
+{% load humanize %}
+{% block title %}{{ client.name }} — Client Profile{% endblock %}
+{% block page_title %}Client Profile: {{ client.name }}{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <h4 class="mb-0 fw-bold">{{ client.name }}</h4>
+    <small class="text-muted">Code: {{ client.client_code|default:"—" }} • Phone: {{ client.phone|default:"—" }} • Email: {{ client.email|default:"—" }}</small>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{% url 'reports:download' %}?report_type=client_statement&client_id={{ client.pk }}&format=pdf&date_from={{ date_from }}&date_to={{ date_to }}" class="btn btn-outline-danger btn-sm">Download Statement PDF</a>
+    <a href="{% url 'reports:download' %}?report_type=client_statement&client_id={{ client.pk }}&format=excel&date_from={{ date_from }}&date_to={{ date_to }}" class="btn btn-outline-success btn-sm">Download Statement Excel</a>
+    {% if user.can_edit_records %}<a href="{% url 'clients:edit' client.pk %}" class="btn btn-primary btn-sm">Edit</a>{% endif %}
+  </div>
+</div>
+
+<form method="get" class="card card-body mb-3">
+  <div class="row g-2 align-items-end">
+    <div class="col-6 col-md-3"><label class="form-label small mb-1">From Date</label><input type="date" name="date_from" class="form-control form-control-sm" value="{{ date_from }}" /></div>
+    <div class="col-6 col-md-3"><label class="form-label small mb-1">To Date</label><input type="date" name="date_to" class="form-control form-control-sm" value="{{ date_to }}" /></div>
+    <div class="col-12 col-md-3 d-flex gap-2">
+      <button type="submit" class="btn btn-sm btn-primary">Filter Statement</button>
+      <a href="{% url 'clients:detail' client.pk %}" class="btn btn-sm btn-outline-secondary">Reset</a>
+    </div>
+  </div>
+</form>
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-2"><div class="card kpi-card p-3"><small class="text-muted">CRYPPY Purchased</small><div class="fs-5 fw-bold">{{ metrics.total_usdt_purchased|floatformat:2 }}</div></div></div>
+  <div class="col-6 col-md-2"><div class="card kpi-card p-3"><small class="text-muted">Total Sale Value</small><div class="fs-5 fw-bold">{{ metrics.total_sale_value|floatformat:2|intcomma }}</div></div></div>
+  <div class="col-6 col-md-3"><div class="card kpi-card p-3"><small class="text-muted">Payments Received</small><div class="fs-5 fw-bold text-success">{{ metrics.total_payments_received|floatformat:2|intcomma }}</div></div></div>
+  <div class="col-6 col-md-2"><div class="card kpi-card p-3"><small class="text-muted">Matched Txns</small><div class="fs-5 fw-bold text-primary">{{ metrics.matched_transactions_count }}</div></div></div>
+  <div class="col-12 col-md-3">
+    <div class="card kpi-card p-3">
+      {% if metrics.outstanding_balance < 0 %}
+      <small class="text-muted">Advance Credit (Overpaid)</small>
+      <div class="fs-5 fw-bold text-success">{{ metrics.outstanding_balance|floatformat:2|intcomma|cut:"-" }}</div>
+      {% else %}
+      <small class="text-muted">Outstanding Balance</small>
+      <div class="fs-5 fw-bold text-danger">{{ metrics.outstanding_balance|floatformat:2|intcomma }}</div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Matched Entries for This Client -->
+<div class="card mb-4">
+  <div class="card-header bg-white fw-bold">Matched Entries (Sale ↔ Payment Allocations)</div>
+  <div class="table-responsive">
+    <table class="table table-sm table-hover align-middle mb-0">
+      <thead>
+        <tr>
+          <th>Sale</th>
+          <th>Payment</th>
+          <th>Fintech</th>
+          <th class="text-end">Sale Total</th>
+          <th class="text-end">Payment Amt</th>
+          <th class="text-end">Matched Amt</th>
+          <th>Status</th>
+          <th>Method</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for m in matches %}
+        <tr>
+          <td><a href="{% url 'sales:detail' m.sale.pk %}">Sale #{{ m.sale.pk }}</a> <small class="text-muted">({{ m.sale.transaction_date|default:"—" }})</small></td>
+          <td><a href="{% url 'payments:detail' m.payment.pk %}">Pay #{{ m.payment.pk }}</a> <small class="text-muted">({{ m.payment.payment_datetime|date:"Y-m-d"|default:"—" }})</small></td>
+          <td><span class="badge fintech-badge-{{ m.payment.fintech_company }}">{{ m.payment.get_fintech_company_display }}</span></td>
+          <td class="text-end">{{ m.sale.total_amount|default:"—"|intcomma }}</td>
+          <td class="text-end">{{ m.payment.payment_amount|default:"—"|intcomma }}</td>
+          <td class="text-end fw-bold text-success">{{ m.matched_amount|intcomma }}</td>
+          <td>{% if m.is_confirmed %}<span class="badge bg-success">{{ m.get_match_status_display }}</span>{% else %}<span class="badge bg-warning text-dark">Pending Verification</span>{% endif %}</td>
+          <td class="small">{{ m.criteria_matched|join:", " }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="8" class="text-center text-muted py-3">No matched entries for this client yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-12 col-lg-6">
+    <div class="card">
+      <div class="card-header bg-white fw-bold">CRYPPY Sales History</div>
+      <div class="table-responsive">
+        <table class="table table-sm mb-0">
+          <thead><tr><th>Date</th><th>Ref</th><th class="text-end">CRYPPY</th><th class="text-end">Total</th><th>Status</th></tr></thead>
+          <tbody>
+            {% for s in sales %}
+            <tr>
+              <td class="mono"><a href="{% url 'sales:detail' s.pk %}">{{ s.transaction_date|default:"—" }}</a></td>
+              <td class="mono">{{ s.reference_number|default:"—" }}</td>
+              <td class="text-end">{{ s.usdt_quantity|default:"—" }}</td>
+              <td class="text-end">{{ s.total_amount|default:"—"|intcomma }}</td>
+              <td>{{ s.get_payment_status_display }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="5" class="text-center text-muted py-3">No sales records.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="col-12 col-lg-6">
+    <div class="card">
+      <div class="card-header bg-white fw-bold">Payments History</div>
+      <div class="table-responsive">
+        <table class="table table-sm mb-0">
+          <thead><tr><th>Date</th><th>Fintech</th><th>Ref</th><th class="text-end">Amount</th><th>Match</th></tr></thead>
+          <tbody>
+            {% for p in payments %}
+            <tr>
+              <td class="mono"><a href="{% url 'payments:detail' p.pk %}">{{ p.payment_datetime|date:"Y-m-d"|default:"—" }}</a></td>
+              <td><span class="badge fintech-badge-{{ p.fintech_company }}">{{ p.get_fintech_company_display }}</span></td>
+              <td class="mono">{{ p.reference_number|default:"—" }}</td>
+              <td class="text-end">{{ p.payment_amount|default:"—"|intcomma }}</td>
+              <td>{{ p.get_matching_status_display }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="5" class="text-center text-muted py-3">No payment records.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,61 @@
+:root {
+  --crm-sidebar-bg: #0f172a;
+  --crm-sidebar-hover: #1e293b;
+  --crm-accent: #2563eb;
+}
+
+body {
+  background-color: #f4f6f9;
+  font-size: 0.92rem;
+}
+
+.crm-sidebar {
+  width: 250px;
+  min-height: 100vh;
+  background-color: var(--crm-sidebar-bg);
+  color: #e2e8f0;
+  flex-shrink: 0;
+}
+
+.crm-sidebar .nav-link {
+  color: #cbd5e1;
+  border-radius: 0.45rem;
+  padding: 0.55rem 0.85rem;
+  margin-bottom: 0.2rem;
+  font-weight: 500;
+}
+
+.crm-sidebar .nav-link:hover,
+.crm-sidebar .nav-link.active {
+  background-color: var(--crm-sidebar-hover);
+  color: #ffffff;
+}
+
+.crm-sidebar .nav-link.active {
+  border-left: 3px solid #3b82f6;
+}
+
+.kpi-card {
+  border: 1px solid #e2e8f0;
+  border-radius: 0.65rem;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.fintech-badge-AIRTEL { background-color: #fee2e2; color: #991b1b; }
+.fintech-badge-FINOPAY { background-color: #e0e7ff; color: #3730a3; }
+.fintech-badge-NSDL { background-color: #dcfce7; color: #166534; }
+.fintech-badge-SPICE_MONEY { background-color: #ffedd5; color: #9a3412; }
+.fintech-badge-OTHER,
+.fintech-badge-UNSPECIFIED { background-color: #f1f5f9; color: #334155; }
+
+.table th {
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: #64748b;
+  white-space: nowrap;
+}
+
+.mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}

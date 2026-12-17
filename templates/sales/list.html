@@ -1,0 +1,127 @@
+{% extends 'base.html' %}
+{% load humanize %}
+{% block title %}CRYPPY Sales — CRYPPY CRM{% endblock %}
+{% block page_title %}CRYPPY Sales Management{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <h4 class="mb-0 fw-bold">CRYPPY Sales Records</h4>
+  {% if user.can_edit_records %}
+  <a href="{% url 'sales:create' %}" class="btn btn-primary btn-sm">+ Add CRYPPY Sale</a>
+  {% endif %}
+</div>
+
+<form method="get" class="card card-body mb-3">
+  <div class="row g-2 align-items-end">
+    <div class="col-12 col-md-3">
+      <label class="form-label small mb-1">Search</label>
+      <input type="text" name="q" class="form-control form-control-sm" placeholder="Client, Ref, Remarks..." value="{{ filters.q|default:'' }}" />
+    </div>
+    <div class="col-6 col-md-2">
+      <label class="form-label small mb-1">Date From</label>
+      <input type="date" name="date_from" class="form-control form-control-sm" value="{{ filters.date_from|default:'' }}" />
+    </div>
+    <div class="col-6 col-md-2">
+      <label class="form-label small mb-1">Date To</label>
+      <input type="date" name="date_to" class="form-control form-control-sm" value="{{ filters.date_to|default:'' }}" />
+    </div>
+    <div class="col-6 col-md-2">
+      <label class="form-label small mb-1">Payment Status</label>
+      <select name="payment_status" class="form-select form-select-sm">
+        <option value="">All</option>
+        {% for val, lbl in payment_statuses %}
+        <option value="{{ val }}" {% if filters.payment_status == val %}selected{% endif %}>{{ lbl }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-6 col-md-2">
+      <label class="form-label small mb-1">Matching Status</label>
+      <select name="matching_status" class="form-select form-select-sm">
+        <option value="">All</option>
+        {% for val, lbl in matching_statuses %}
+        <option value="{{ val }}" {% if filters.matching_status == val %}selected{% endif %}>{{ lbl }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-12 col-md-1 d-grid">
+      <button type="submit" class="btn btn-sm btn-primary">Filter</button>
+    </div>
+  </div>
+  <div class="row g-2 mt-1 align-items-end">
+    <div class="col-6 col-md-2">
+      <input type="number" step="0.01" name="usdt_min" class="form-control form-control-sm" placeholder="Min CRYPPY" value="{{ filters.usdt_min|default:'' }}" />
+    </div>
+    <div class="col-6 col-md-2">
+      <input type="number" step="0.01" name="usdt_max" class="form-control form-control-sm" placeholder="Max CRYPPY" value="{{ filters.usdt_max|default:'' }}" />
+    </div>
+    <div class="col-6 col-md-2">
+      <select name="sort" class="form-select form-select-sm">
+        <option value="-transaction_date" {% if filters.sort == '-transaction_date' %}selected{% endif %}>Newest Date</option>
+        <option value="transaction_date" {% if filters.sort == 'transaction_date' %}selected{% endif %}>Oldest Date</option>
+        <option value="-usdt_quantity" {% if filters.sort == '-usdt_quantity' %}selected{% endif %}>Highest CRYPPY</option>
+        <option value="-total_amount" {% if filters.sort == '-total_amount' %}selected{% endif %}>Highest Amount</option>
+      </select>
+    </div>
+    <div class="col-6 col-md-2">
+      <div class="form-check">
+        <input class="form-check-input" type="checkbox" name="flagged" value="1" id="saleFlagCheck" {% if filters.flagged == '1' %}checked{% endif %} />
+        <label class="form-check-label small" for="saleFlagCheck">Flagged only</label>
+      </div>
+    </div>
+    <div class="col-12 col-md-2">
+      <a href="{% url 'sales:list' %}" class="btn btn-sm btn-outline-secondary">Reset</a>
+    </div>
+  </div>
+</form>
+
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead>
+        <tr>
+          <th>Date</th>
+          <th>Client</th>
+          <th>Reference</th>
+          <th class="text-end">CRYPPY Qty</th>
+          <th class="text-end">Rate</th>
+          <th class="text-end">Total Amt</th>
+          <th>Payment Status</th>
+          <th>Matching Status</th>
+          <th>Flags</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for s in page_obj %}
+        <tr class="{% if s.is_flagged %}table-warning{% endif %}">
+          <td class="mono">{{ s.transaction_date|default:"—" }}</td>
+          <td>
+            {% if s.client %}<a href="{% url 'clients:detail' s.client.pk %}">{{ s.client.name }}</a>
+            {% elif s.client_name_raw %}{{ s.client_name_raw }}
+            {% else %}<span class="text-danger">Missing</span>{% endif %}
+          </td>
+          <td class="mono">{{ s.reference_number|default:"—" }}</td>
+          <td class="text-end fw-semibold">{{ s.usdt_quantity|default:"—" }}</td>
+          <td class="text-end">{{ s.selling_rate|default:"—" }}</td>
+          <td class="text-end">{{ s.total_amount|default:"—"|intcomma }}</td>
+          <td><span class="badge bg-secondary">{{ s.get_payment_status_display }}</span></td>
+          <td><span class="badge bg-info text-dark">{{ s.get_matching_status_display }}</span></td>
+          <td>{% if s.is_flagged %}<span class="badge bg-danger">Flagged</span>{% else %}—{% endif %}</td>
+          <td><a href="{% url 'sales:detail' s.pk %}" class="btn btn-sm btn-outline-primary">View</a></td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="10" class="text-center text-muted py-4">No CRYPPY sales records found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if page_obj.has_other_pages %}
+  <div class="card-footer bg-white d-flex justify-content-between align-items-center">
+    <small class="text-muted">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</small>
+    <div class="btn-group btn-group-sm">
+      {% if page_obj.has_previous %}<a class="btn btn-outline-secondary" href="?page={{ page_obj.previous_page_number }}">Previous</a>{% endif %}
+      {% if page_obj.has_next %}<a class="btn btn-outline-secondary" href="?page={{ page_obj.next_page_number }}">Next</a>{% endif %}
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

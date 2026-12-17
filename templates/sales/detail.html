@@ -1,0 +1,102 @@
+{% extends 'base.html' %}
+{% block title %}Sale #{{ sale.pk }} — CRYPPY CRM{% endblock %}
+{% block page_title %}CRYPPY Sale #{{ sale.pk }}{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h4 class="mb-0 fw-bold">Sale #{{ sale.pk }} — {{ sale.display_client|default:"Missing Client" }}</h4>
+  <div class="d-flex gap-2">
+    {% if user.can_edit_records %}<a href="{% url 'sales:edit' sale.pk %}" class="btn btn-primary btn-sm">Edit Sale</a>{% endif %}
+    <a href="{% url 'sales:list' %}" class="btn btn-outline-secondary btn-sm">Back to Sales</a>
+  </div>
+</div>
+
+{% if sale.is_flagged %}
+<div class="alert alert-warning">
+  <strong>Validation Flags:</strong> {{ sale.validation_flags|join:", " }}
+</div>
+{% endif %}
+
+<div class="row g-4">
+  <div class="col-12 col-lg-6">
+    <div class="card mb-4">
+      <div class="card-header bg-white fw-bold">Sale Details</div>
+      <div class="card-body">
+        <table class="table table-sm mb-0">
+          <tr><th>Client</th><td>{{ sale.display_client|default:"—" }}</td></tr>
+          <tr><th>Client Identifier</th><td>{{ sale.client_identifier|default:"—" }}</td></tr>
+          <tr><th>Transaction Date</th><td class="mono">{{ sale.transaction_date|default:"—" }}</td></tr>
+          <tr><th>CRYPPY Quantity</th><td>{{ sale.usdt_quantity|default:"—" }}</td></tr>
+          <tr><th>Selling Rate</th><td>{{ sale.selling_rate|default:"—" }}</td></tr>
+          <tr><th>Total Sale Amount</th><td><strong>{{ sale.total_amount|default:"—" }}</strong></td></tr>
+          <tr><th>Confirmed Paid</th><td class="text-success fw-bold">{{ sale.confirmed_paid_amount }}</td></tr>
+          <tr><th>Pending Balance</th><td class="text-danger fw-bold">{{ sale.pending_amount }}</td></tr>
+          <tr><th>Reference Number</th><td class="mono">{{ sale.reference_number|default:"—" }}</td></tr>
+          <tr><th>Payment Status</th><td><span class="badge bg-secondary">{{ sale.get_payment_status_display }}</span></td></tr>
+          <tr><th>Matching Status</th><td><span class="badge bg-info text-dark">{{ sale.get_matching_status_display }}</span></td></tr>
+          <tr><th>Remarks</th><td>{{ sale.remarks|default:"—" }}</td></tr>
+        </table>
+      </div>
+    </div>
+
+    {% if sale.original_row_data %}
+    <div class="card">
+      <div class="card-header bg-white fw-bold">Original Imported Excel Data (Intact)</div>
+      <div class="card-body">
+        <p class="small text-muted mb-2">Source: <strong>{{ sale.source_filename }}</strong> (Row #{{ sale.source_row_number }})</p>
+        <table class="table table-sm table-bordered mb-0">
+          {% for k, v in sale.original_row_data.items %}
+          <tr><th class="bg-light">{{ k }}</th><td>{{ v|default:"(empty)" }}</td></tr>
+          {% endfor %}
+        </table>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="col-12 col-lg-6">
+    <div class="card mb-4">
+      <div class="card-header bg-white fw-bold">Linked Payments</div>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+          <thead><tr><th>Payment</th><th>Fintech</th><th>Ref</th><th>Matched Amt</th><th>Status</th><th></th></tr></thead>
+          <tbody>
+            {% for m in matches %}
+            <tr>
+              <td><a href="{% url 'payments:detail' m.payment.pk %}">#{{ m.payment.pk }}</a></td>
+              <td>{{ m.payment.get_fintech_company_display }}</td>
+              <td class="mono">{{ m.payment.reference_number|default:"—" }}</td>
+              <td>{{ m.matched_amount }}</td>
+              <td>{{ m.get_match_status_display }}{% if not m.is_confirmed %} (Unconfirmed){% endif %}</td>
+              <td>
+                {% if user.can_reconcile %}
+                <form method="post" action="{% url 'reconciliation:unmatch' m.pk %}">
+                  {% csrf_token %}
+                  <button type="submit" class="btn btn-sm btn-outline-danger">Unmatch</button>
+                </form>
+                {% endif %}
+              </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="6" class="text-center text-muted py-3">No linked payments yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header bg-white fw-bold">Audit History</div>
+      <ul class="list-group list-group-flush small">
+        {% for log in audit_logs %}
+        <li class="list-group-item">
+          <div class="fw-semibold">{{ log.action }} — {{ log.summary }}</div>
+          <div class="text-muted">{{ log.created_at|date:"Y-m-d H:i" }} by {{ log.actor|default:"System" }}</div>
+        </li>
+        {% empty %}
+        <li class="list-group-item text-muted">No audit events recorded yet.</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+</div>
+{% endblock %}

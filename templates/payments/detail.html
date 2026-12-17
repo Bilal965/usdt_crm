@@ -1,0 +1,92 @@
+{% extends 'base.html' %}
+{% block title %}Payment #{{ payment.pk }} — CRYPPY CRM{% endblock %}
+{% block page_title %}Payment #{{ payment.pk }}{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h4 class="mb-0 fw-bold">Payment #{{ payment.pk }} ({{ payment.get_fintech_company_display }})</h4>
+  <div class="d-flex gap-2">
+    {% if user.can_edit_records %}<a href="{% url 'payments:edit' payment.pk %}" class="btn btn-primary btn-sm">Edit Payment</a>{% endif %}
+    <a href="{% url 'payments:list' %}" class="btn btn-outline-secondary btn-sm">Back to Payments</a>
+  </div>
+</div>
+
+{% if payment.is_flagged %}
+<div class="alert alert-warning">
+  <strong>Validation Flags:</strong> {{ payment.validation_flags|join:", " }}
+</div>
+{% endif %}
+
+<div class="row g-4">
+  <div class="col-12 col-lg-6">
+    <div class="card mb-4">
+      <div class="card-header bg-white fw-bold">Payment Details</div>
+      <div class="card-body">
+        <table class="table table-sm mb-0">
+          <tr><th>Client</th><td>{{ payment.display_client|default:"—" }}</td></tr>
+          <tr><th>Fintech Company</th><td><span class="badge fintech-badge-{{ payment.fintech_company }}">{{ payment.get_fintech_company_display }}</span></td></tr>
+          <tr><th>Date &amp; Time</th><td class="mono">{{ payment.payment_datetime|date:"Y-m-d H:i"|default:"—" }}</td></tr>
+          <tr><th>Reference Number</th><td class="mono">{{ payment.reference_number|default:"—" }}</td></tr>
+          <tr><th>Payment Amount</th><td><strong>{{ payment.payment_amount|default:"—" }}</strong></td></tr>
+          <tr><th>Matched Amount</th><td class="text-success fw-bold">{{ payment.confirmed_matched_amount }}</td></tr>
+          <tr><th>Bank / Txn Details</th><td>{{ payment.bank_details|default:"—" }}</td></tr>
+          <tr><th>Payment Status</th><td><span class="badge bg-secondary">{{ payment.get_payment_status_display }}</span></td></tr>
+          <tr><th>Matching Status</th><td><span class="badge bg-info text-dark">{{ payment.get_matching_status_display }}</span></td></tr>
+          <tr><th>Remarks</th><td>{{ payment.remarks|default:"—" }}</td></tr>
+        </table>
+      </div>
+    </div>
+
+    {% if payment.original_row_data %}
+    <div class="card">
+      <div class="card-header bg-white fw-bold">Original Imported Excel Data (Intact)</div>
+      <div class="card-body">
+        <p class="small text-muted mb-2">Source: <strong>{{ payment.source_filename }}</strong> (Row #{{ payment.source_row_number }})</p>
+        <table class="table table-sm table-bordered mb-0">
+          {% for k, v in payment.original_row_data.items %}
+          <tr><th class="bg-light">{{ k }}</th><td>{{ v|default:"(empty)" }}</td></tr>
+          {% endfor %}
+        </table>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="col-12 col-lg-6">
+    <div class="card mb-4">
+      <div class="card-header bg-white fw-bold">Linked Sales</div>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+          <thead><tr><th>Sale</th><th>Client</th><th>Ref</th><th>Matched Amt</th><th>Status</th></tr></thead>
+          <tbody>
+            {% for m in matches %}
+            <tr>
+              <td><a href="{% url 'sales:detail' m.sale.pk %}">#{{ m.sale.pk }}</a></td>
+              <td>{{ m.sale.display_client|default:"—" }}</td>
+              <td class="mono">{{ m.sale.reference_number|default:"—" }}</td>
+              <td>{{ m.matched_amount }}</td>
+              <td>{{ m.get_match_status_display }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="5" class="text-center text-muted py-3">Not matched to any sale yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header bg-white fw-bold">Audit History</div>
+      <ul class="list-group list-group-flush small">
+        {% for log in audit_logs %}
+        <li class="list-group-item">
+          <div class="fw-semibold">{{ log.action }} — {{ log.summary }}</div>
+          <div class="text-muted">{{ log.created_at|date:"Y-m-d H:i" }} by {{ log.actor|default:"System" }}</div>
+        </li>
+        {% empty %}
+        <li class="list-group-item text-muted">No audit events recorded yet.</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+</div>
+{% endblock %}

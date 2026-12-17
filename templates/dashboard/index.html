@@ -1,0 +1,217 @@
+{% extends 'base.html' %}
+{% load humanize %}
+{% block title %}Dashboard — CRYPPY Payment CRM{% endblock %}
+{% block page_title %}Operations Dashboard{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <h4 class="mb-0 fw-bold">CRYPPY Sales &amp; Payment Dashboard</h4>
+    <small class="text-muted">Live metrics calculated from database records</small>
+  </div>
+  {% if user.can_reconcile %}
+  <div class="d-flex gap-2">
+    <a href="{% url 'imports:upload' %}" class="btn btn-outline-primary btn-sm">Import Excel</a>
+    <form method="post" action="{% url 'reconciliation:run_matching' %}">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-primary btn-sm">Run Matching Engine</button>
+    </form>
+  </div>
+  {% endif %}
+</div>
+
+<!-- Primary KPIs -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-3">
+    <div class="card kpi-card p-3">
+      <div class="text-muted small text-uppercase fw-semibold">Total CRYPPY Sold</div>
+      <div class="fs-4 fw-bold mt-1">{{ metrics.total_usdt_sold|floatformat:2|intcomma }} CRYPPY</div>
+      <small class="text-muted">{{ metrics.total_sales_count }} sales records</small>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="card kpi-card p-3">
+      <div class="text-muted small text-uppercase fw-semibold">Total Sales Value</div>
+      <div class="fs-4 fw-bold mt-1">{{ metrics.total_sales_value|floatformat:2|intcomma }}</div>
+      <small class="text-muted">Pending: {{ metrics.pending_payment_amount|floatformat:2|intcomma }}</small>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="card kpi-card p-3">
+      <div class="text-muted small text-uppercase fw-semibold">Total Payments Received</div>
+      <div class="fs-4 fw-bold mt-1 text-success">{{ metrics.total_payments_received|floatformat:2|intcomma }}</div>
+      <small class="text-muted">{{ metrics.total_payments_count }} payment rows</small>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="card kpi-card p-3">
+      <div class="text-muted small text-uppercase fw-semibold">Matched Transactions</div>
+      <div class="fs-4 fw-bold mt-1 text-primary">{{ metrics.total_matched_transactions }}</div>
+      <small class="text-muted">Matched Amt: {{ metrics.confirmed_matched_amount|floatformat:2|intcomma }}</small>
+    </div>
+  </div>
+</div>
+
+<!-- Exception / Reconciliation KPIs -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-3">
+    <div class="card kpi-card p-3 border-start border-4 border-warning">
+      <div class="text-muted small text-uppercase fw-semibold">Unmatched Sales</div>
+      <div class="fs-5 fw-bold">{{ metrics.unmatched_sales_count }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="card kpi-card p-3 border-start border-4 border-warning">
+      <div class="text-muted small text-uppercase fw-semibold">Unmatched Payments</div>
+      <div class="fs-5 fw-bold">{{ metrics.unmatched_payments_count }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="card kpi-card p-3 border-start border-4 border-info">
+      <div class="text-muted small text-uppercase fw-semibold">Partially Matched</div>
+      <div class="fs-5 fw-bold">{{ metrics.partially_matched_count }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="card kpi-card p-3 border-start border-4 border-danger">
+      <div class="text-muted small text-uppercase fw-semibold">Pending Verification</div>
+      <div class="fs-5 fw-bold"><a href="{% url 'reconciliation:queue' %}" class="text-decoration-none">{{ metrics.pending_verification_count }}</a></div>
+    </div>
+  </div>
+</div>
+
+<!-- Fintech-Company-Wise Summary -->
+<div class="card mb-4">
+  <div class="card-header bg-white fw-bold">Fintech-Company-Wise Payment Summary</div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead>
+        <tr>
+          <th>Fintech Company</th>
+          <th class="text-end">Transactions</th>
+          <th class="text-end">Total Amount Received</th>
+          <th class="text-end">Matched</th>
+          <th class="text-end">Unmatched</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in metrics.fintech_summary %}
+        <tr>
+          <td><span class="badge fintech-badge-{{ row.code }}">{{ row.label }}</span></td>
+          <td class="text-end">{{ row.txn_count }}</td>
+          <td class="text-end fw-semibold">{{ row.total_amount|floatformat:2|intcomma }}</td>
+          <td class="text-end text-success">{{ row.matched_count }}</td>
+          <td class="text-end text-warning fw-semibold">{{ row.unmatched_count }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Daily, Weekly, Monthly Summaries -->
+<div class="row g-3 mb-4">
+  <div class="col-12 col-lg-4">
+    <div class="card h-100">
+      <div class="card-header bg-white fw-bold">Daily Sales Summary</div>
+      <div class="table-responsive">
+        <table class="table table-sm mb-0">
+          <thead><tr><th>Date</th><th class="text-end">Txns</th><th class="text-end">CRYPPY</th><th class="text-end">Value</th></tr></thead>
+          <tbody>
+            {% for d in metrics.daily_sales %}
+            <tr>
+              <td class="mono">{{ d.transaction_date }}</td>
+              <td class="text-end">{{ d.sales_count }}</td>
+              <td class="text-end">{{ d.usdt_total|floatformat:2 }}</td>
+              <td class="text-end">{{ d.value_total|floatformat:2|intcomma }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="4" class="text-center text-muted py-3">No dated sales yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="col-12 col-lg-4">
+    <div class="card h-100">
+      <div class="card-header bg-white fw-bold">Weekly Sales Summary</div>
+      <div class="table-responsive">
+        <table class="table table-sm mb-0">
+          <thead><tr><th>Week Starting</th><th class="text-end">Txns</th><th class="text-end">CRYPPY</th><th class="text-end">Value</th></tr></thead>
+          <tbody>
+            {% for w in metrics.weekly_sales %}
+            <tr>
+              <td class="mono">{{ w.period|date:"Y-m-d" }}</td>
+              <td class="text-end">{{ w.sales_count }}</td>
+              <td class="text-end">{{ w.usdt_total|floatformat:2 }}</td>
+              <td class="text-end">{{ w.value_total|floatformat:2|intcomma }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="4" class="text-center text-muted py-3">No weekly sales yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="col-12 col-lg-4">
+    <div class="card h-100">
+      <div class="card-header bg-white fw-bold">Monthly Sales Summary</div>
+      <div class="table-responsive">
+        <table class="table table-sm mb-0">
+          <thead><tr><th>Month</th><th class="text-end">Txns</th><th class="text-end">CRYPPY</th><th class="text-end">Value</th></tr></thead>
+          <tbody>
+            {% for m in metrics.monthly_sales %}
+            <tr>
+              <td class="mono">{{ m.period|date:"Y-m" }}</td>
+              <td class="text-end">{{ m.sales_count }}</td>
+              <td class="text-end">{{ m.usdt_total|floatformat:2 }}</td>
+              <td class="text-end">{{ m.value_total|floatformat:2|intcomma }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="4" class="text-center text-muted py-3">No monthly sales yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Flagged Records Quick Alert -->
+{% if flagged_sales or flagged_payments %}
+<div class="card border-warning">
+  <div class="card-header bg-warning-subtle fw-bold">Recent Flagged Records Requiring Review</div>
+  <div class="card-body">
+    <div class="row g-3">
+      <div class="col-12 col-md-6">
+        <h6>Flagged Sales</h6>
+        <ul class="list-group list-group-flush small">
+          {% for s in flagged_sales %}
+          <li class="list-group-item d-flex justify-content-between">
+            <a href="{% url 'sales:detail' s.pk %}">Sale #{{ s.pk }} ({{ s.display_client|default:"Missing Client" }})</a>
+            <span class="text-danger">{{ s.validation_flags|join:", " }}</span>
+          </li>
+          {% empty %}
+          <li class="list-group-item text-muted">None</li>
+          {% endfor %}
+        </ul>
+      </div>
+      <div class="col-12 col-md-6">
+        <h6>Flagged Payments</h6>
+        <ul class="list-group list-group-flush small">
+          {% for p in flagged_payments %}
+          <li class="list-group-item d-flex justify-content-between">
+            <a href="{% url 'payments:detail' p.pk %}">Payment #{{ p.pk }} ({{ p.get_fintech_company_display }})</a>
+            <span class="text-danger">{{ p.validation_flags|join:", " }}</span>
+          </li>
+          {% empty %}
+          <li class="list-group-item text-muted">None</li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

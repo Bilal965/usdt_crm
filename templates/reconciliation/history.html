@@ -1,0 +1,29 @@
+{% extends 'base.html' %}
+{% block title %}Match Decision History — CRYPPY CRM{% endblock %}
+{% block page_title %}Matching Decision History{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="card-header bg-white fw-bold">Complete History of Matching Decisions</div>
+  <div class="table-responsive">
+    <table class="table table-sm table-hover mb-0">
+      <thead><tr><th>Time</th><th>Action</th><th>Sale</th><th>Payment</th><th>Prev Status</th><th>New Status</th><th>Actor</th><th>Notes</th></tr></thead>
+      <tbody>
+        {% for h in page_obj %}
+        <tr>
+          <td class="mono small">{{ h.created_at|date:"Y-m-d H:i" }}</td>
+          <td><span class="badge bg-info text-dark">{{ h.get_action_display }}</span></td>
+          <td><a href="{% url 'sales:detail' h.sale_id %}">Sale #{{ h.sale_id }}</a></td>
+          <td><a href="{% url 'payments:detail' h.payment_id %}">Payment #{{ h.payment_id }}</a></td>
+          <td>{{ h.previous_status|default:"—" }}</td>
+          <td>{{ h.new_status|default:"—" }}</td>
+          <td>{{ h.actor|default:"System" }}</td>
+          <td class="small">{{ h.notes }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="8" class="text-center text-muted py-3">No matching decisions yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

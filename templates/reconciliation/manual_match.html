@@ -1,0 +1,45 @@
+{% extends 'base.html' %}
+{% block title %}Manual Match — CRYPPY CRM{% endblock %}
+{% block page_title %}Create Manual Transaction Match{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-12 col-lg-8">
+    <div class="card">
+      <div class="card-header bg-white fw-bold">Manually Link CRYPPY Sale to Payment</div>
+      <div class="card-body">
+        <form method="post">
+          {% csrf_token %}
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Select CRYPPY Sale</label>
+            <select name="sale_id" class="form-select" required>
+              <option value="">— Choose Sale —</option>
+              {% for s in sales %}
+              <option value="{{ s.pk }}">#{{ s.pk }} | {{ s.transaction_date|default:"No Date" }} | {{ s.display_client|default:"No Client" }} | {{ s.usdt_quantity }} CRYPPY | Total: {{ s.total_amount|default:"—" }} | Ref: {{ s.reference_number|default:"—" }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Select Fintech Payment</label>
+            <select name="payment_id" class="form-select" required>
+              <option value="">— Choose Payment —</option>
+              {% for p in payments %}
+              <option value="{{ p.pk }}">#{{ p.pk }} | {{ p.get_fintech_company_display }} | {{ p.payment_datetime|date:"Y-m-d"|default:"No Date" }} | {{ p.display_client|default:"No Client" }} | Amt: {{ p.payment_amount|default:"—" }} | Ref: {{ p.reference_number|default:"—" }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Matched Amount (leave blank to allocate full payment unallocated amount)</label>
+            <input type="number" step="0.01" name="matched_amount" class="form-control" />
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Verification Notes</label>
+            <textarea name="notes" rows="2" class="form-control"></textarea>
+          </div>
+          <button type="submit" class="btn btn-primary">Confirm Manual Match</button>
+          <a href="{% url 'reconciliation:queue' %}" class="btn btn-outline-secondary">Cancel</a>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

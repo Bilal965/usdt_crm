@@ -1,0 +1,75 @@
+{% extends 'base.html' %}
+{% block title %}Excel Import — CRYPPY CRM{% endblock %}
+{% block page_title %}Excel Import &amp; Header Inspection{% endblock %}
+{% block content %}
+<div class="row g-4">
+  <div class="col-12 col-lg-5">
+    <div class="card">
+      <div class="card-header bg-white fw-bold">Step 1: Upload Excel File</div>
+      <div class="card-body">
+        <p class="text-muted small">
+          Upload your <strong>CRYPPY Sales</strong> or <strong>Payments Received</strong> Excel file (<code>.xlsx</code>, <code>.xlsm</code>, <code>.xls</code>).
+          An unmodified copy of the original file is preserved and duplicate rows are automatically detected.
+        </p>
+        <form method="post" enctype="multipart/form-data">
+          {% csrf_token %}
+          <div class="mb-3">
+            <label class="form-label fw-semibold">File Type</label>
+            {{ form.file_type }}
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-semibold">Excel Workbook</label>
+            {{ form.original_file }}
+            {% for err in form.original_file.errors %}<div class="text-danger small mt-1">{{ err }}</div>{% endfor %}
+          </div>
+          <button type="submit" class="btn btn-primary w-100">Upload &amp; Inspect Column Headers →</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12 col-lg-7">
+    <div class="card">
+      <div class="card-header bg-white d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <span class="fw-bold">Recent Import Batches</span>
+        <div class="d-flex gap-2">
+          {% if user.is_admin_role %}
+          <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#resetAllDataModal">Reset All Data</button>
+          {% endif %}
+          <a href="{% url 'imports:list' %}" class="btn btn-sm btn-outline-secondary">View All</a>
+        </div>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead>
+            <tr>
+              <th>Batch</th>
+              <th>Type</th>
+              <th>File</th>
+              <th>Imported</th>
+              <th>Dupes</th>
+              <th>Flagged</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for b in recent_batches %}
+            <tr>
+              <td><a href="{% url 'imports:batch_detail' b.pk %}">#{{ b.pk }}</a></td>
+              <td>{{ b.get_file_type_display }}</td>
+              <td class="text-truncate" style="max-width: 180px;">{{ b.original_filename }}</td>
+              <td>{{ b.imported_count }}</td>
+              <td>{{ b.duplicate_count }}</td>
+              <td>{{ b.flagged_count }}</td>
+              <td><span class="badge bg-secondary">{{ b.get_status_display }}</span></td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="7" class="text-center text-muted py-3">No import batches yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

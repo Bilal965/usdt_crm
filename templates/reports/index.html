@@ -1,0 +1,83 @@
+{% extends 'base.html' %}
+{% block title %}Reports &amp; Client Statements — CRYPPY CRM{% endblock %}
+{% block page_title %}Reports &amp; Downloadable Statements{% endblock %}
+{% block content %}
+<div class="card mb-4">
+  <div class="card-header bg-white fw-bold">Generate Report or Clean Client-Facing Statement</div>
+  <div class="card-body">
+    <form method="get" class="row g-3 align-items-end">
+      <div class="col-12 col-md-4">
+        <label class="form-label small fw-semibold">Report Type</label>
+        <select name="report_type" class="form-select" required>
+          {% for val, lbl in report_types %}
+          <option value="{{ val }}" {% if selected.report_type == val %}selected{% endif %}>{{ lbl }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-12 col-md-2">
+        <label class="form-label small fw-semibold">Client (for Statement)</label>
+        <select name="client_id" class="form-select">
+          <option value="">— Select Client —</option>
+          {% for c in clients %}
+          <option value="{{ c.pk }}" {% if selected.client_id == c.pk|stringformat:"s" %}selected{% endif %}>{{ c.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-12 col-md-2">
+        <label class="form-label small fw-semibold">Fintech (optional)</label>
+        <select name="fintech" class="form-select">
+          <option value="">All Fintechs</option>
+          {% for val, lbl in fintech_choices %}
+          <option value="{{ val }}" {% if selected.fintech == val %}selected{% endif %}>{{ lbl }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-6 col-md-2">
+        <label class="form-label small fw-semibold">From Date</label>
+        <input type="date" name="date_from" class="form-control" value="{{ selected.date_from|default:'' }}" />
+      </div>
+      <div class="col-6 col-md-2">
+        <label class="form-label small fw-semibold">To Date</label>
+        <input type="date" name="date_to" class="form-control" value="{{ selected.date_to|default:'' }}" />
+      </div>
+      <div class="col-12 d-flex flex-wrap gap-2">
+        <button type="submit" class="btn btn-primary">Preview Report</button>
+        {% if selected.report_type %}
+        <a href="{% url 'reports:download' %}?report_type={{ selected.report_type }}&format=pdf&client_id={{ selected.client_id|default:'' }}&fintech={{ selected.fintech|default:'' }}&date_from={{ selected.date_from|default:'' }}&date_to={{ selected.date_to|default:'' }}" class="btn btn-outline-danger">Download PDF</a>
+        <a href="{% url 'reports:download' %}?report_type={{ selected.report_type }}&format=excel&client_id={{ selected.client_id|default:'' }}&fintech={{ selected.fintech|default:'' }}&date_from={{ selected.date_from|default:'' }}&date_to={{ selected.date_to|default:'' }}" class="btn btn-outline-success">Download Excel (.xlsx)</a>
+        {% endif %}
+      </div>
+    </form>
+  </div>
+</div>
+
+{% if preview %}
+<div class="card">
+  <div class="card-header bg-white">
+    <h5 class="mb-0 fw-bold">{{ preview.title }}</h5>
+    <small class="text-muted">{{ preview.subtitle }}</small>
+  </div>
+  {% if preview.summary %}
+  <div class="card-body border-bottom">
+    <div class="row g-2">
+      {% for lbl, val in preview.summary %}
+      <div class="col-6 col-md-4"><small class="text-muted">{{ lbl }}:</small> <strong>{{ val }}</strong></div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+  <div class="table-responsive">
+    <table class="table table-sm table-striped mb-0">
+      <thead><tr>{% for h in preview.headers %}<th>{{ h }}</th>{% endfor %}</tr></thead>
+      <tbody>
+        {% for row in preview.rows %}
+        <tr>{% for cell in row %}<td>{{ cell }}</td>{% endfor %}</tr>
+        {% empty %}
+        <tr><td colspan="{{ preview.headers|length }}" class="text-center text-muted py-4">No records match the selected filters.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

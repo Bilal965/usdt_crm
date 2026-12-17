@@ -1,0 +1,128 @@
+{% extends 'base.html' %}
+{% block title %}Matching &amp; Review — CRYPPY CRM{% endblock %}
+{% block page_title %}Transaction Matching &amp; Manual Review{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <h4 class="mb-0 fw-bold">Reconciliation &amp; Manual Review Queue</h4>
+  <div class="d-flex gap-2">
+    <a href="{% url 'reconciliation:history' %}" class="btn btn-outline-secondary btn-sm">Decision History</a>
+    {% if user.can_reconcile %}
+    <a href="{% url 'reconciliation:manual_match' %}" class="btn btn-outline-primary btn-sm">Manual Match</a>
+    <form method="post" action="{% url 'reconciliation:run_matching' %}">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-primary btn-sm">Run Auto-Matcher (FIFO)</button>
+    </form>
+    {% if user.is_admin_role or user.role == 'MANAGER' %}
+    <form method="post" action="{% url 'reconciliation:rebalance_fifo' %}" onsubmit="return confirm('Reset existing matches and re-allocate all payments cleanly using FIFO?');">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-outline-warning btn-sm">Reset &amp; Re-Match All (FIFO)</button>
+    </form>
+    {% endif %}
+    {% endif %}
+  </div>
+</div>
+
+<!-- Pending Verification -->
+<div class="card mb-4">
+  <div class="card-header bg-white fw-bold">Pending Verification (Uncertain Matches — Requires Manual Confirmation)</div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead>
+        <tr>
+          <th>Sale</th>
+          <th>Payment</th>
+          <th>Fintech</th>
+          <th>Criteria Matched</th>
+          <th class="text-end">Confidence</th>
+          <th class="text-end">Amount</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for m in pending_matches %}
+        <tr>
+          <td>
+            <a href="{% url 'sales:detail' m.sale.pk %}">Sale #{{ m.sale.pk }}</a><br/>
+            <small class="text-muted">{{ m.sale.display_client|default:"No Client" }} | {{ m.sale.transaction_date|default:"—" }} | Ref: {{ m.sale.reference_number|default:"—" }}</small>
+          </td>
+          <td>
+            <a href="{% url 'payments:detail' m.payment.pk %}">Payment #{{ m.payment.pk }}</a><br/>
+            <small class="text-muted">{{ m.payment.display_client|default:"No Client" }} | {{ m.payment.payment_datetime|date:"Y-m-d"|default:"—" }} | Ref: {{ m.payment.reference_number|default:"—" }}</small>
+          </td>
+          <td><span class="badge fintech-badge-{{ m.payment.fintech_company }}">{{ m.payment.get_fintech_company_display }}</span></td>
+          <td class="small">{{ m.criteria_matched|join:", " }}</td>
+          <td class="text-end fw-semibold">{{ m.confidence_score }}%</td>
+          <td class="text-end">{{ m.matched_amount }}</td>
+          <td>
+            {% if user.can_reconcile %}
+            <div class="d-flex gap-1">
+              <form method="post" action="{% url 'reconciliation:confirm_match' m.pk %}" onsubmit="const b=this.querySelector('button');if(b){b.disabled=true;b.textContent='Confirming...';}">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-sm btn-success">Confirm</button>
+              </form>
+              <form method="post" action="{% url 'reconciliation:reject_match' m.pk %}" onsubmit="const b=this.querySelector('button');if(b){b.disabled=true;b.textContent='Rejecting...';}">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-sm btn-outline-danger">Reject</button>
+              </form>
+            </div>
+            {% endif %}
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" class="text-center text-muted py-3">No uncertain matches awaiting verification.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Unmatched Sales & Payments -->
+<div class="row g-4 mb-4">
+  <div class="col-12 col-lg-6">
+    <div class="card">
+      <div class="card-header bg-white fw-bold">Unmatched / Partial Sales ({{ unmatched_sales|length }})</div>
+      <div class="table-responsive">
+        <table class="table table-sm mb-0">
+          <thead><tr><th>Sale</th><th>Date</th><th>Client</th><th>Ref</th><th class="text-end">Total</th></tr></thead>
+          <tbody>
+            {% for s in unmatched_sales %}
+            <tr>
+              <td><a href="{% url 'sales:detail' s.pk %}">#{{ s.pk }}</a></td>
+              <td class="mono">{{ s.transaction_date|default:"—" }}</td>
+              <td>{{ s.display_client|default:"—" }}</td>
+              <td class="mono">{{ s.reference_number|default:"—" }}</td>
+              <td class="text-end">{{ s.total_amount|default:"—" }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="5" class="text-center text-muted py-3">No unmatched sales.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="col-12 col-lg-6">
+    <div class="card">
+      <div class="card-header bg-white fw-bold">Unmatched / Partial Payments ({{ unmatched_payments|length }})</div>
+      <div class="table-responsive">
+        <table class="table table-sm mb-0">
+          <thead><tr><th>Payment</th><th>Fintech</th><th>Client</th><th>Ref</th><th class="text-end">Amount</th></tr></thead>
+          <tbody>
+            {% for p in unmatched_payments %}
+            <tr>
+              <td><a href="{% url 'payments:detail' p.pk %}">#{{ p.pk }}</a></td>
+              <td>{{ p.get_fintech_company_display }}</td>
+              <td>{{ p.display_client|default:"—" }}</td>
+              <td class="mono">{{ p.reference_number|default:"—" }}</td>
+              <td class="text-end">{{ p.payment_amount|default:"—" }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="5" class="text-center text-muted py-3">No unmatched payments.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

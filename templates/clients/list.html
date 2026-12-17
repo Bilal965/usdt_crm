@@ -1,0 +1,51 @@
+{% extends 'base.html' %}
+{% load humanize %}
+{% block title %}Clients — CRYPPY CRM{% endblock %}
+{% block page_title %}Client Management{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <h4 class="mb-0 fw-bold">Clients</h4>
+  <div class="d-flex gap-2">
+    <form method="get" class="d-flex gap-2">
+      <input type="text" name="q" class="form-control form-control-sm" placeholder="Search client..." value="{{ q }}" />
+      <button class="btn btn-sm btn-outline-primary" type="submit">Search</button>
+    </form>
+    {% if user.can_edit_records %}
+    <a href="{% url 'clients:create' %}" class="btn btn-primary btn-sm">+ Add Client</a>
+    {% endif %}
+  </div>
+</div>
+
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead>
+        <tr>
+          <th>Client Name</th>
+          <th>Code</th>
+          <th>Phone</th>
+          <th class="text-end">CRYPPY Purchased</th>
+          <th class="text-end">Sales Value</th>
+          <th class="text-end">Payments Received</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in page_obj %}
+        <tr>
+          <td class="fw-semibold"><a href="{% url 'clients:detail' c.pk %}">{{ c.name }}</a></td>
+          <td class="mono">{{ c.client_code|default:"—" }}</td>
+          <td>{{ c.phone|default:"—" }}</td>
+          <td class="text-end">{{ c.total_usdt|floatformat:2 }}</td>
+          <td class="text-end">{{ c.total_sales_amt|floatformat:2|intcomma }}</td>
+          <td class="text-end text-success">{{ c.total_paid_amt|floatformat:2|intcomma }}</td>
+          <td><a href="{% url 'clients:detail' c.pk %}" class="btn btn-sm btn-outline-primary">Profile</a></td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" class="text-center text-muted py-4">No clients found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
